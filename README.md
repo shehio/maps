@@ -18,7 +18,7 @@ git clone https://github.com/shehio/maps.git
 
 2. Create and activate a virtual environment:
    ```bash
-   python -m venv venv
+   python3.13 -m venv venv
    source venv/bin/activate 
    ```
 
