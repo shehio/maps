@@ -3,19 +3,18 @@ import pandas as pd
 import folium
 from pathlib import Path
 from geopy.distance import geodesic
-import numpy as np
 import requests
 import polyline
 
 class RouteAnalyzer(BaseAnalyzer):
     def __init__(self, df: pd.DataFrame):
         super().__init__(df)
-        self.osrm_url = "http://router.project-osrm.org/route/v1/cycling/{}"
+        self.osrm_url = "https://router.project-osrm.org/route/v1/cycling/{}"
 
     def analyze(self) -> None:
         """Analyze and visualize the longest route in the Citibike system."""
         # Filter out rows with NaN coordinates
-        valid_trips = self.df.dropna(subset=['start_lat', 'start_lng', 'end_lat', 'end_lng'])
+        valid_trips = self.df.dropna(subset=['start_lat', 'start_lng', 'end_lat', 'end_lng']).copy()
         
         # Calculate straight-line distances for valid trips
         valid_trips['trip_distance_km'] = valid_trips.apply(
