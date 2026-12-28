@@ -12,8 +12,6 @@ class CitibikeDataLoader:
             return self._preprocess_data(df)
         except FileNotFoundError:
             raise FileNotFoundError(f"Data file not found: {self.file_path}")
-        except Exception as e:
-            raise Exception(f"Error processing file: {str(e)}")
 
     def _preprocess_data(self, df: pd.DataFrame) -> pd.DataFrame:
         """Preprocess the data with necessary transformations."""
