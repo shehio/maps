@@ -9,12 +9,22 @@ import polyline
 class RouteAnalyzer(BaseAnalyzer):
     def __init__(self, df: pd.DataFrame):
         super().__init__(df)
-        self.osrm_url = "https://router.project-osrm.org/route/v1/cycling/{}"
+        # The router.project-osrm.org demo server only routes cars, whatever profile the URL names.
+        self.osrm_url = "https://routing.openstreetmap.de/routed-bike/route/v1/bike/{}"
 
     def analyze(self) -> None:
         """Analyze and visualize the longest route in the Citibike system."""
         # Filter out rows with NaN coordinates
-        valid_trips = self.df.dropna(subset=['start_lat', 'start_lng', 'end_lat', 'end_lng']).copy()
+        valid_trips = self.df.dropna(subset=['start_lat', 'start_lng', 'end_lat', 'end_lng'])
+        # Drop bad GPS points outside the Citi Bike area
+        in_area = (
+            valid_trips[['start_lat', 'end_lat']].apply(lambda col: col.between(40.4, 41.1)).all(axis=1)
+            & valid_trips[['start_lng', 'end_lng']].apply(lambda col: col.between(-74.4, -73.6)).all(axis=1)
+        )
+        valid_trips = valid_trips[in_area].copy()
+        if valid_trips.empty:
+            print("\nLongest Route Analysis: no trips with valid coordinates")
+            return
         
         # Calculate straight-line distances for valid trips
         valid_trips['trip_distance_km'] = valid_trips.apply(
@@ -39,8 +49,12 @@ class RouteAnalyzer(BaseAnalyzer):
         print(f"Start Station: {longest_trip['start_station_name']}")
         print(f"End Station: {longest_trip['end_station_name']}")
         print(f"Straight-line Distance: {longest_trip['trip_distance_km']:.2f} km")
-        print(f"Actual Route Distance: {route_coords['distance']:.2f} km")
-        print(f"Estimated Cycling Time: {route_coords['duration']/60:.1f} minutes")
+        if route_coords['distance'] is None:
+            print("Actual Route Distance: unavailable")
+            print("Estimated Cycling Time: unavailable")
+        else:
+            print(f"Actual Route Distance: {route_coords['distance']:.2f} km")
+            print(f"Estimated Cycling Time: {route_coords['duration']/60:.1f} minutes")
         print(f"Actual Trip Duration: {longest_trip['trip_duration_mins']:.1f} minutes")
         
         # Create a map visualization
@@ -52,7 +66,7 @@ class RouteAnalyzer(BaseAnalyzer):
         url = self.osrm_url.format(coords)
         
         try:
-            response = requests.get(url)
+            response = requests.get(url, timeout=10)
             response.raise_for_status()
             route = response.json()['routes'][0]
             return {
@@ -64,11 +78,8 @@ class RouteAnalyzer(BaseAnalyzer):
             print(f"Error getting OSRM route: {e}")
             return {
                 'geometry': [(start_coords[1], start_coords[0]), (end_coords[1], end_coords[0])],
-                'distance': geodesic(
-                    (start_coords[1], start_coords[0]),
-                    (end_coords[1], end_coords[0])
-                ).kilometers,
-                'duration': 0
+                'distance': None,
+                'duration': None
             }
     
     def _visualize_route(self, trip: pd.Series, route_coords: list) -> None:
